@@ -1,6 +1,6 @@
 {
   "name": "timesheet-manager",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Weekly Jira & Service Desk Time Tracking Application",
   "main": "out/main/index.js",
   "scripts": {
