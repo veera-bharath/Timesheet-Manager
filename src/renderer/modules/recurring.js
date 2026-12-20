@@ -5,7 +5,7 @@ import { escHtml, fmtDate, parseTimeInput, fmtTimeInput, timeInputError } from '
 import { getTypeById, populateTypeSelect } from './ticket-types.js';
 import { getDateFromWeek, getWeekStrFromDate } from './week.js';
 // Circular — resolved at call time
-import { rerenderDayCard } from './render.js';
+import { rerenderDayCard, cleanupOrphanedGroups } from './render.js';
 import { updateSummary } from './summary.js';
 
 let recurringModal;
@@ -23,6 +23,7 @@ export function skipRecurringOccurrence(dayIdx, entryIdx) {
     }
 
     day.entries.splice(entryIdx, 1);
+    cleanupOrphanedGroups(day.entries);
     saveState();
 }
 
@@ -61,6 +62,7 @@ function updateRecurringEntriesFromToday(rule) {
             }
         } else if (idx !== -1) {
             day.entries.splice(idx, 1);
+            cleanupOrphanedGroups(day.entries);
         }
     });
 }
@@ -77,6 +79,7 @@ function deleteRecurringEntriesFromToday(ruleId) {
             if (e.recurringId && ruleTicket && e.ticket === ruleTicket) return false;
             return true;
         });
+        cleanupOrphanedGroups(day.entries);
     });
 }
 

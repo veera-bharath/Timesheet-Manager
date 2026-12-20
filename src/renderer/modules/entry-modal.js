@@ -5,7 +5,7 @@ import { updateSummary } from './summary.js';
 import { populateTypeSelect } from './ticket-types.js';
 import { parseTimeInput, fmtTimeInput, timeInputError } from './utils.js';
 // Circular — resolved at call time
-import { rerenderDayCard, renderAll } from './render.js';
+import { rerenderDayCard, renderAll, cleanupOrphanedGroups } from './render.js';
 import { updateNoTicketBanner } from './no-ticket-reminder.js';
 import { updateUnderloggedBanner } from './underlogged-reminder.js';
 import { runAnomalyDetection } from './anomaly-detection.js';
@@ -13,6 +13,7 @@ import { isFeatureEnabled, ask, askWithModel, getProvider } from './ai.js';
 
 let entryModal;
 export let lastDeleted = null;
+let pendingGroup = null;
 
 /* ── NATURAL LANGUAGE PARSING ───────────────────────────── */
 
@@ -442,6 +443,7 @@ export function openEntryModal(dayIdx, entryIdx) {
     const copyToBtn = document.getElementById('btn-copy-to-entry');
     const makeRegularBtn = document.getElementById('btn-make-regular');
     const title = document.getElementById('entryModalLabel');
+    pendingGroup = null;
 
     if (entryIdx === -1) {
         clearEntryModal();
@@ -519,14 +521,23 @@ export function openEntryModalPreFilled(dayIdx, fromEntryIdx, keepField) {
     clearEntryModal();
 
     const e = state.days[dayIdx].entries[fromEntryIdx];
-    if (!e.groupId) {
-        e.groupId = 'grp_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
-        e.groupType = keepField === 'ticket' ? 'ticket_group' : 'desc_group';
-        saveState();
+    const desiredGroupType = keepField === 'ticket' ? 'ticket_group' : 'desc_group';
+    const groupCount = e.groupId
+        ? state.days[dayIdx].entries.filter(item => item.groupId === e.groupId).length
+        : 0;
+
+    let groupId = e.groupId;
+    let groupType = e.groupType;
+    if (!groupId || groupCount < 2) {
+        groupId = 'grp_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+        groupType = desiredGroupType;
+        pendingGroup = { entryRef: e, groupId, groupType };
+    } else {
+        pendingGroup = null;
     }
 
-    document.getElementById('modal-group-id').value = e.groupId;
-    document.getElementById('modal-group-type-ref').value = e.groupType;
+    document.getElementById('modal-group-id').value = groupId;
+    document.getElementById('modal-group-type-ref').value = groupType;
 
     if (keepField === 'ticket') {
         const noTicketToggle = document.getElementById('modal-no-ticket');
@@ -553,6 +564,7 @@ export function clearEntryModal() {
     document.getElementById('modal-desc').value = '';
     document.getElementById('modal-group-id').value = '';
     document.getElementById('modal-group-type-ref').value = '';
+    pendingGroup = null;
 }
 
 export function saveEntryInternal() {
@@ -640,6 +652,10 @@ export function commitEntry(dayIdx, entryIdx) {
     if (groupId) { entry.groupId = groupId; entry.groupType = groupType; }
 
     if (entryIdx === -1) {
+        if (pendingGroup && pendingGroup.groupId === groupId) {
+            pendingGroup.entryRef.groupId = pendingGroup.groupId;
+            pendingGroup.entryRef.groupType = pendingGroup.groupType;
+        }
         state.days[dayIdx].entries.push(entry);
     } else {
         const existing = state.days[dayIdx].entries[entryIdx];
@@ -650,6 +666,7 @@ export function commitEntry(dayIdx, entryIdx) {
         // logged is NOT carried over from existing — modal already pre-unchecked it (auto-unmark on edit)
         state.days[dayIdx].entries[entryIdx] = entry;
     }
+    pendingGroup = null;
 
     rerenderDayCard(dayIdx);
     updateSummary();
@@ -701,6 +718,20 @@ export function finishDeleteEntry(dayIdx, entryIdx, deletedEntry) {
         }
     }
     state.days[dayIdx].entries.splice(entryIdx, 1);
+
+    let orphanedSibling = null;
+    if (deletedEntry.groupId) {
+        const remaining = state.days[dayIdx].entries.filter(e => e.groupId === deletedEntry.groupId);
+        if (remaining.length === 1) {
+            orphanedSibling = {
+                entryRef: remaining[0],
+                groupId: deletedEntry.groupId,
+                groupType: remaining[0].groupType || deletedEntry.groupType
+            };
+        }
+        cleanupOrphanedGroups(state.days[dayIdx].entries);
+    }
+
     rerenderDayCard(dayIdx);
     updateSummary();
     updateNoTicketBanner();
@@ -712,7 +743,7 @@ export function finishDeleteEntry(dayIdx, entryIdx, deletedEntry) {
         saveState();
     }, 5000);
 
-    lastDeleted = { dayIdx, entryIdx, entry: deletedEntry, timerId };
+    lastDeleted = { dayIdx, entryIdx, entry: deletedEntry, orphanedSibling, timerId };
     showUndoToast();
 }
 
@@ -732,7 +763,7 @@ export function makeRegularEntry() {
 export function undoDelete() {
     if (!lastDeleted) return;
     clearTimeout(lastDeleted.timerId);
-    const { dayIdx, entryIdx, entry } = lastDeleted;
+    const { dayIdx, entryIdx, entry, orphanedSibling } = lastDeleted;
     lastDeleted = null;
     if (entry.recurringId) {
         const dateStr = state.days[dayIdx].date;
@@ -742,6 +773,15 @@ export function undoDelete() {
         }
     }
     state.days[dayIdx].entries.splice(entryIdx, 0, entry);
+    if (
+        orphanedSibling &&
+        state.days[dayIdx].entries.includes(orphanedSibling.entryRef) &&
+        !orphanedSibling.entryRef.groupId
+    ) {
+        orphanedSibling.entryRef.groupId = orphanedSibling.groupId;
+        orphanedSibling.entryRef.groupType = orphanedSibling.groupType;
+    }
+    cleanupOrphanedGroups(state.days[dayIdx].entries);
     rerenderDayCard(dayIdx);
     updateSummary();
     saveState();
