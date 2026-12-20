@@ -24,6 +24,14 @@ A premium Electron desktop app for tracking weekly billable hours across **Jira*
 
 ## Installation
 
+### Pre-built Installer (Windows)
+
+Download the latest `Timesheet-Manager-Setup-*.exe` from the [Releases](https://github.com/veera-bharath/Timesheet-Manager/releases/latest) page and run it.
+
+> **Note:** Because the Windows installer is **not code-signed**, Windows Defender SmartScreen may show a warning saying the app is not safe / *"Windows protected your PC"*. To proceed with installation, click **More info** and then **Run anyway**.
+
+### Build from Source
+
 1. **Clone the repository:**
    ```bash
    git clone https://github.com/veera-bharath/Timesheet-Manager.git
