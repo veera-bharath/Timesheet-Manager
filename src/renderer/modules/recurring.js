@@ -2,10 +2,10 @@ import { state, RECURRING_DAY_NAMES, DAY_IDX_TO_NAME } from './state.js';
 import { saveState } from './store.js';
 import { showToast } from './toast.js';
 import { escHtml, fmtDate, parseTimeInput, fmtTimeInput, timeInputError } from './utils.js';
-import { getTypeById, populateTypeSelect } from './ticket-types.js';
+import { getTypeById, populateTypeSelect, applyTicketAffixes, bindTicketAffixFormatting } from './ticket-types.js';
 import { getDateFromWeek, getWeekStrFromDate } from './week.js';
 // Circular — resolved at call time
-import { rerenderDayCard } from './render.js';
+import { rerenderDayCard, cleanupOrphanedGroups } from './render.js';
 import { updateSummary } from './summary.js';
 
 let recurringModal;
@@ -23,6 +23,7 @@ export function skipRecurringOccurrence(dayIdx, entryIdx) {
     }
 
     day.entries.splice(entryIdx, 1);
+    cleanupOrphanedGroups(day.entries);
     saveState();
 }
 
@@ -61,6 +62,7 @@ function updateRecurringEntriesFromToday(rule) {
             }
         } else if (idx !== -1) {
             day.entries.splice(idx, 1);
+            cleanupOrphanedGroups(day.entries);
         }
     });
 }
@@ -77,6 +79,7 @@ function deleteRecurringEntriesFromToday(ruleId) {
             if (e.recurringId && ruleTicket && e.ticket === ruleTicket) return false;
             return true;
         });
+        cleanupOrphanedGroups(day.entries);
     });
 }
 
@@ -109,6 +112,11 @@ export function initRecurring() {
     });
 
     document.getElementById('btn-save-recurring').addEventListener('click', saveRecurringRule);
+
+    bindTicketAffixFormatting(
+        document.getElementById('recurring-ticket'),
+        document.getElementById('recurring-type')
+    );
 
     document.getElementById('recurring-time').addEventListener('blur', function () {
         const err = this.value.trim() ? timeInputError(this.value) : null;
@@ -209,12 +217,12 @@ export function openRecurringForm(rule) {
 }
 
 function saveRecurringRule() {
-    const ticket = document.getElementById('recurring-ticket').value.trim();
+    const type = document.getElementById('recurring-type').value;
+    const ticket = applyTicketAffixes(document.getElementById('recurring-ticket').value, type);
     const timeRaw = document.getElementById('recurring-time').value.trim();
     const timeParsed = parseTimeInput(timeRaw);
     const hh = timeParsed ? timeParsed.hh : 0;
     const mm = timeParsed ? timeParsed.mm : 0;
-    const type = document.getElementById('recurring-type').value;
     const desc = document.getElementById('recurring-desc').value.trim();
     const selectedDays = [...document.querySelectorAll('.recurring-day-btn.selected')].map(b => b.dataset.day);
     const skipInNotes = document.getElementById('recurring-skip-notes').checked;

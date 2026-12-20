@@ -116,11 +116,32 @@ export function buildGroups(entries) {
                     visited.add(j);
                 }
             });
-            groups.push({ type: e.groupType || 'normal', items: grpEntries, indices: grpIndices });
+            groups.push({
+                type: grpEntries.length > 1 ? (e.groupType || 'normal') : 'normal',
+                items: grpEntries,
+                indices: grpIndices
+            });
         }
     });
 
     return groups;
+}
+
+export function cleanupOrphanedGroups(entries) {
+    if (!entries || entries.length === 0) return false;
+    const counts = new Map();
+    entries.forEach(e => {
+        if (e.groupId) counts.set(e.groupId, (counts.get(e.groupId) || 0) + 1);
+    });
+    let changed = false;
+    entries.forEach(e => {
+        if (e.groupId && counts.get(e.groupId) < 2) {
+            delete e.groupId;
+            delete e.groupType;
+            changed = true;
+        }
+    });
+    return changed;
 }
 
 export function buildEntriesHTML(entries, dayIdx) {

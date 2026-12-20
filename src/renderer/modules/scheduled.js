@@ -2,9 +2,9 @@ import { state } from './state.js';
 import { saveState } from './store.js';
 import { showToast } from './toast.js';
 import { escHtml, fmtDate, parseTimeInput, timeInputError } from './utils.js';
-import { getTypeById, populateTypeSelect } from './ticket-types.js';
+import { getTypeById, populateTypeSelect, applyTicketAffixes, bindTicketAffixFormatting } from './ticket-types.js';
 // Circular — resolved at call time
-import { rerenderDayCard } from './render.js';
+import { rerenderDayCard, cleanupOrphanedGroups } from './render.js';
 import { updateSummary } from './summary.js';
 
 let scheduledModal, scheduledFormModal;
@@ -52,6 +52,11 @@ export function initScheduledTasks() {
     });
 
     document.getElementById('btn-save-scheduled').addEventListener('click', saveScheduledTask);
+
+    bindTicketAffixFormatting(
+        document.getElementById('scheduled-form-ticket'),
+        document.getElementById('scheduled-form-type')
+    );
 
     document.getElementById('scheduled-form-time').addEventListener('blur', function () {
         const err = this.value.trim() ? timeInputError(this.value) : null;
@@ -196,12 +201,12 @@ function saveScheduledTask() {
     const ticketInput = document.getElementById('scheduled-form-ticket');
     const descInput = document.getElementById('scheduled-form-desc');
     const scheduledDate = dateInput.value;
-    const tkt = ticketInput.value.trim();
+    const type = document.getElementById('scheduled-form-type').value;
+    const tkt = applyTicketAffixes(ticketInput.value, type);
     const desc = descInput.value.trim();
     const timeParsed = parseTimeInput(document.getElementById('scheduled-form-time').value);
     const hh = timeParsed ? timeParsed.hh : 0;
     const mm = timeParsed ? timeParsed.mm : 0;
-    const type = document.getElementById('scheduled-form-type').value;
 
     let hasError = false;
     [dateInput, ticketInput, descInput, document.getElementById('scheduled-form-time')]
@@ -315,7 +320,10 @@ function rescheduleEntry(oldDateStr, entryIdx, newDateStr) {
     if (!oldDay || !oldDay.entries[entryIdx]) return;
 
     const entry = { ...oldDay.entries[entryIdx] };
+    delete entry.groupId;
+    delete entry.groupType;
     oldDay.entries.splice(entryIdx, 1);
+    cleanupOrphanedGroups(oldDay.entries);
 
     if (!state.allDaysByDate[newDateStr]) {
         state.allDaysByDate[newDateStr] = {
@@ -354,6 +362,7 @@ export function cancelScheduledEntry(dateStr, entryIdx) {
     });
 
     day.entries.splice(entryIdx, 1);
+    cleanupOrphanedGroups(day.entries);
 
     const dayInWeek = state.days.findIndex(d => d.date === dateStr);
     if (dayInWeek !== -1) {

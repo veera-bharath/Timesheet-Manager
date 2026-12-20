@@ -1,4 +1,4 @@
-export const APP_VERSION = '3.1.0';
+export const APP_VERSION = '3.2.1';
 
 export const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 export const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x',
@@ -18,8 +18,8 @@ export const DEFAULT_LEAVE_TYPES = [
 ];
 
 export const DEFAULT_TICKET_TYPES = [
-    { id: 'jira',        label: 'Jira',         color: '#c8c8c8', hasPrefix: false, prefixText: '' },
-    { id: 'servicedesk', label: 'Service Desk',  color: '#fbbf24', hasPrefix: true,  prefixText: '(Service desk) ' },
+    { id: 'jira',        label: 'Jira',         color: '#c8c8c8', hasPrefix: false, prefixText: '',                ticketPrefix: '', ticketSuffix: '' },
+    { id: 'servicedesk', label: 'Service Desk',  color: '#fbbf24', hasPrefix: true,  prefixText: '(Service desk) ', ticketPrefix: '', ticketSuffix: '' },
 ];
 
 export const state = {
@@ -37,4 +37,5 @@ export const state = {
     errorLog: [],
     errorLogRetentionDays: 30,
     changelog: [],
+    todoNotes: [],
 };
