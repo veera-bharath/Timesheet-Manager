@@ -4,7 +4,7 @@ import { showToast } from './toast.js';
 import { escHtml, fmtDate, parseTimeInput, timeInputError } from './utils.js';
 import { getTypeById, populateTypeSelect } from './ticket-types.js';
 // Circular — resolved at call time
-import { rerenderDayCard } from './render.js';
+import { rerenderDayCard, cleanupOrphanedGroups } from './render.js';
 import { updateSummary } from './summary.js';
 
 let scheduledModal, scheduledFormModal;
@@ -315,7 +315,10 @@ function rescheduleEntry(oldDateStr, entryIdx, newDateStr) {
     if (!oldDay || !oldDay.entries[entryIdx]) return;
 
     const entry = { ...oldDay.entries[entryIdx] };
+    delete entry.groupId;
+    delete entry.groupType;
     oldDay.entries.splice(entryIdx, 1);
+    cleanupOrphanedGroups(oldDay.entries);
 
     if (!state.allDaysByDate[newDateStr]) {
         state.allDaysByDate[newDateStr] = {
@@ -354,6 +357,7 @@ export function cancelScheduledEntry(dateStr, entryIdx) {
     });
 
     day.entries.splice(entryIdx, 1);
+    cleanupOrphanedGroups(day.entries);
 
     const dayInWeek = state.days.findIndex(d => d.date === dateStr);
     if (dayInWeek !== -1) {
