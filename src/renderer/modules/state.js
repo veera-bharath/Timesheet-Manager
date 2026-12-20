@@ -18,8 +18,8 @@ export const DEFAULT_LEAVE_TYPES = [
 ];
 
 export const DEFAULT_TICKET_TYPES = [
-    { id: 'jira',        label: 'Jira',         color: '#c8c8c8', hasPrefix: false, prefixText: '' },
-    { id: 'servicedesk', label: 'Service Desk',  color: '#fbbf24', hasPrefix: true,  prefixText: '(Service desk) ' },
+    { id: 'jira',        label: 'Jira',         color: '#c8c8c8', hasPrefix: false, prefixText: '',                ticketPrefix: '', ticketSuffix: '' },
+    { id: 'servicedesk', label: 'Service Desk',  color: '#fbbf24', hasPrefix: true,  prefixText: '(Service desk) ', ticketPrefix: '', ticketSuffix: '' },
 ];
 
 export const state = {

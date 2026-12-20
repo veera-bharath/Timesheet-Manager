@@ -2,7 +2,7 @@ import { state, WEEK_DAYS, MAX_DAY_MINS } from './state.js';
 import { saveState } from './store.js';
 import { showToast, showConfirm } from './toast.js';
 import { updateSummary } from './summary.js';
-import { populateTypeSelect } from './ticket-types.js';
+import { populateTypeSelect, applyTicketAffixes, bindTicketAffixFormatting } from './ticket-types.js';
 import { parseTimeInput, fmtTimeInput, timeInputError } from './utils.js';
 // Circular — resolved at call time
 import { rerenderDayCard, renderAll, cleanupOrphanedGroups } from './render.js';
@@ -326,6 +326,12 @@ export function initEntryModal() {
         if (!this.checked) document.getElementById('modal-ticket').value = '';
     });
 
+    bindTicketAffixFormatting(
+        document.getElementById('modal-ticket'),
+        document.getElementById('modal-type'),
+        () => document.getElementById('modal-no-ticket').checked
+    );
+
     // Validate time field on blur — no rewrite, preserve what user typed
     document.getElementById('modal-time').addEventListener('blur', function () {
         const err = this.value.trim() ? timeInputError(this.value) : null;
@@ -636,13 +642,13 @@ export function saveEntryInternal() {
 export function commitEntry(dayIdx, entryIdx) {
     const groupId = document.getElementById('modal-group-id').value;
     const groupType = document.getElementById('modal-group-type-ref').value;
+    const type = document.getElementById('modal-type').value;
     const isNoTicket = document.getElementById('modal-no-ticket').checked;
-    const tkt = isNoTicket ? 'NO-TICKET' : document.getElementById('modal-ticket').value.trim();
+    const tkt = isNoTicket ? 'NO-TICKET' : applyTicketAffixes(document.getElementById('modal-ticket').value, type);
     const timeRaw = document.getElementById('modal-time').value.trim();
     const timeParsed = parseTimeInput(timeRaw);
     const hh = timeParsed ? timeParsed.hh : 0;
     const mm = timeParsed ? timeParsed.mm : 0;
-    const type = document.getElementById('modal-type').value;
     const desc = document.getElementById('modal-desc').value.trim();
 
     const isLogged = document.getElementById('modal-logged').checked;

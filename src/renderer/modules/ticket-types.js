@@ -34,6 +34,41 @@ export function populateTypeSelect(selectEl, selectedId) {
         .join('');
 }
 
+export function applyTicketAffixes(rawTicket, typeId) {
+    const trimmed = String(rawTicket || '').trim();
+    if (!trimmed || trimmed.toUpperCase() === 'NO-TICKET') return trimmed;
+
+    const type = getTypeById(typeId);
+    if (!type) return trimmed;
+
+    const prefix = type.ticketPrefix || '';
+    const suffix = type.ticketSuffix || '';
+    let result = trimmed;
+
+    if (prefix && !result.toLowerCase().startsWith(prefix.toLowerCase())) {
+        result = prefix + result;
+    }
+    if (suffix && !result.toLowerCase().endsWith(suffix.toLowerCase())) {
+        result = result + suffix;
+    }
+    return result;
+}
+
+export function bindTicketAffixFormatting(ticketInput, typeSelect, isSkippedFn) {
+    if (!ticketInput || !typeSelect) return;
+    const apply = () => {
+        if (isSkippedFn && isSkippedFn()) return;
+        const raw = ticketInput.value;
+        if (!raw.trim()) return;
+        const formatted = applyTicketAffixes(raw, typeSelect.value);
+        if (formatted !== raw) {
+            ticketInput.value = formatted;
+        }
+    };
+    ticketInput.addEventListener('blur', apply);
+    typeSelect.addEventListener('change', apply);
+}
+
 /* ── SETTINGS SECTION RENDERER ──────────────────────────────── */
 
 export function renderTicketTypesSection(el, navigate) {
@@ -55,11 +90,18 @@ function _render(el, navigate, formTypeId) {
 
     const listHtml = types.length === 0
         ? '<p class="settings-placeholder">No ticket types defined.</p>'
-        : types.map(t => `
+        : types.map(t => {
+            const affixParts = [];
+            if (t.ticketPrefix) affixParts.push(`prefix: ${t.ticketPrefix}`);
+            if (t.ticketSuffix) affixParts.push(`suffix: ${t.ticketSuffix}`);
+            const hintParts = [];
+            if (t.hasPrefix && t.prefixText) hintParts.push(t.prefixText.trim());
+            if (affixParts.length) hintParts.push(`[${affixParts.join(', ')}]`);
+            return `
             <div class="tt-row" data-id="${escHtml(t.id)}">
                 <span class="tt-color-dot" style="background:${escHtml(t.color)}"></span>
                 <span class="tt-label">${escHtml(t.label)}</span>
-                <span class="tt-prefix-hint">${t.hasPrefix ? escHtml(t.prefixText) : ''}</span>
+                <span class="tt-prefix-hint">${escHtml(hintParts.join(' · '))}</span>
                 <div class="tt-actions">
                     <button class="btn btn-sm btn-outline-light tt-edit-btn" data-id="${escHtml(t.id)}" title="Edit">
                         <i class="bi bi-pencil-square"></i>
@@ -68,7 +110,8 @@ function _render(el, navigate, formTypeId) {
                         <i class="bi bi-trash"></i>
                     </button>
                 </div>
-            </div>`).join('');
+            </div>`;
+        }).join('');
 
     el.innerHTML = `
         <div class="settings-section-header">
@@ -135,6 +178,23 @@ function _buildForm(editingType, formTypeId) {
                 <label class="label-text" for="tt-form-prefixtext">Prefix Text</label>
                 <input type="text" id="tt-form-prefixtext" class="form-control dark-input"
                     placeholder="e.g. (Service desk) " value="${escHtml(t?.prefixText || '')}" maxlength="100" />
+            </div>
+            <div class="settings-form-group">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="label-text" for="tt-form-ticket-prefix">Ticket Number Prefix</label>
+                        <input type="text" id="tt-form-ticket-prefix" class="form-control dark-input font-monospace"
+                            placeholder="e.g. TM- or #" value="${escHtml(t?.ticketPrefix || '')}" maxlength="30" />
+                    </div>
+                    <div class="col-6">
+                        <label class="label-text" for="tt-form-ticket-suffix">Ticket Number Suffix</label>
+                        <input type="text" id="tt-form-ticket-suffix" class="form-control dark-input font-monospace"
+                            placeholder="e.g. -SD" value="${escHtml(t?.ticketSuffix || '')}" maxlength="30" />
+                    </div>
+                </div>
+                <div class="form-text" style="color:var(--text-secondary);font-size:0.78rem">
+                    Auto-added on blur or ticket type change if not already present.
+                </div>
             </div>
             <div class="settings-form-group">
                 <div class="d-flex align-items-center gap-2">
@@ -250,6 +310,8 @@ function _bindForm(formEl, editingType, el, navigate) {
         const color         = colorInput.value;
         const hasPrefix     = hasPrefixCb.checked;
         const prefixText    = hasPrefix ? (formEl.querySelector('#tt-form-prefixtext').value) : '';
+        const ticketPrefix  = formEl.querySelector('#tt-form-ticket-prefix').value;
+        const ticketSuffix  = formEl.querySelector('#tt-form-ticket-suffix').value;
         const ticketPattern = hasPatternCb.checked ? patternInput.value.trim() : '';
 
         // Validate pattern before saving
@@ -266,10 +328,18 @@ function _bindForm(formEl, editingType, el, navigate) {
 
         if (editingType) {
             const type = state.ticketTypes.find(t => t.id === editingType.id);
-            if (type) { type.label = label; type.color = color; type.hasPrefix = hasPrefix; type.prefixText = prefixText; type.ticketPattern = ticketPattern; }
+            if (type) {
+                type.label = label;
+                type.color = color;
+                type.hasPrefix = hasPrefix;
+                type.prefixText = prefixText;
+                type.ticketPrefix = ticketPrefix;
+                type.ticketSuffix = ticketSuffix;
+                type.ticketPattern = ticketPattern;
+            }
         } else {
             const id = 'type_' + Date.now();
-            state.ticketTypes.push({ id, label, color, hasPrefix, prefixText, ticketPattern });
+            state.ticketTypes.push({ id, label, color, hasPrefix, prefixText, ticketPrefix, ticketSuffix, ticketPattern });
         }
 
         saveState();
