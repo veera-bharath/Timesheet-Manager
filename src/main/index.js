@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell, ipcMain, screen, Tray, nativeImage, Notification, dialog, clipboard, globalShortcut } = require('electron');
+const { app, BrowserWindow, Menu, shell, ipcMain, screen, Tray, nativeImage, Notification, dialog, clipboard } = require('electron');
 const path = require('path');
 const fs   = require('fs');
 const http  = require('http');
@@ -367,6 +367,21 @@ function createWindow() {
     }
   });
 
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.isAutoRepeat) return;
+    const isAccel = process.platform === 'darwin' ? input.meta : input.control;
+    if (!isAccel || !input.shift || input.alt) return;
+
+    const key = input.key.toLowerCase();
+    if (key === 'n') {
+      event.preventDefault();
+      mainWindow.webContents.send('open-new-todo');
+    } else if (key === 't') {
+      event.preventDefault();
+      mainWindow.webContents.send('focus-timer');
+    }
+  });
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https:') || url.startsWith('http:')) {
       shell.openExternal(url);
@@ -727,20 +742,6 @@ app.whenReady().then(() => {
   createTray();
   scheduleNotifications();
 
-  globalShortcut.register('CommandOrControl+Shift+N', () => {
-    if (mainWindow) {
-      mainWindow.show();
-      mainWindow.webContents.send('open-new-todo');
-    }
-  });
-
-  globalShortcut.register('CommandOrControl+Shift+T', () => {
-    if (mainWindow) {
-      mainWindow.show();
-      mainWindow.webContents.send('focus-timer');
-    }
-  });
-
   // Check for updates and run auto-backup silently after window is ready
   mainWindow.webContents.once('did-finish-load', () => {
     autoUpdater.checkForUpdates();
@@ -754,8 +755,4 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', function () {
   if (process.platform !== 'darwin') app.quit();
-});
-
-app.on('will-quit', () => {
-  globalShortcut.unregisterAll();
 });
